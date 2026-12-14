@@ -33,6 +33,12 @@ function timesTables() {
   return binaryQuestion(a, '×', b, a * b);
 }
 
+function basicDivision() {
+  const quotient = randomInt(1, 10);
+  const divisor = randomInt(1, 10);
+  return binaryQuestion(divisor * quotient, '÷', divisor, quotient);
+}
+
 const fiveEndingSquares = Array.from({ length: 9 }, (_, i) => {
   const base = 15 + i * 10;
   return { text: `${base}²`, answer: base ** 2 };
@@ -61,6 +67,7 @@ const exercises = {
   borrowing: { label: 'Basic Subtraction With Borrowing', generate: subtractionWithBorrowing },
   beginnerSubtraction: { label: 'Beginner Subtraction', generate: () => subtraction(10, 99), signed: true },
   timesTables: { label: 'Times Tables', generate: timesTables },
+  basicDivision: { label: 'Basic Division', generate: basicDivision },
   squareWithFive: { label: 'Squares Ending in 5', generate: squareEndingInFive },
   multiplyByEleven: { label: 'Multiplication by 11', generate: multiplyByEleven },
   complementMultiplication: { label: 'Complement Multiplication', generate: complementMultiplication },
