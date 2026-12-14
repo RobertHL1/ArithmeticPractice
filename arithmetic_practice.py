@@ -20,11 +20,11 @@ class ArithmeticExercise(Enum):
     BASIC_SUBTRACTION_WITH_BORROWING = 2
     BEGINNER_SUBTRACTION = 3
     TIMES_TABLES = 4
-    SQUARE_WITH_FIVE = 5
-    MULT_BY_ELEVEN = 6
-    SPECIAL_COMPLEMENT_MULT = 7
-    RANDOM = 8
-    # ONE_DIGIT_DIVISION = 0
+    ONE_DIGIT_DIVISION = 5
+    SQUARE_WITH_FIVE = 6
+    MULT_BY_ELEVEN = 7
+    SPECIAL_COMPLEMENT_MULT = 8
+    RANDOM = 9
     # INTERMEDIATE_ADDITION = 0
     # INTERMEDIATE_SUBTRACTION = 0
     # SQUARES = 0
@@ -145,11 +145,8 @@ class SpecialComplementMultStrategy(ExerciseStrategy):
 
 
 def division_question(divisor: int, dividend_digits: int) -> Question:
-    min_dividend = 10 ** (dividend_digits - 1)
-    max_dividend = 10**dividend_digits - 1
-    min_quotient = (min_dividend + divisor - 1) // divisor
-    max_quotient = max_dividend // divisor
-    quotient = random.randint(min_quotient, max_quotient)
+    quotient = random.randint(1, 10)
+    divisor = random.randint(1, 10)
     return Question(f"{divisor * quotient} ÷ {divisor}", quotient)
 
 
@@ -178,7 +175,7 @@ STRATEGY_MAP = {
     # ArithmeticExercise.TWO_BY_TWO_MULTIPLICATION: TwoByTwoMultiplicationStrategy,
     # ArithmeticExercise.SQUARES: SquaresStrategy,
     ArithmeticExercise.BASIC_SUBTRACTION_WITH_BORROWING: BasicSubtractionWithBorrowingStrategy,
-    # ArithmeticExercise.ONE_DIGIT_DIVISION: OneDigitDivisionStrategy,
+    ArithmeticExercise.ONE_DIGIT_DIVISION: OneDigitDivisionStrategy,
     # ArithmeticExercise.TWO_DIGIT_DIVISION: TwoDigitDivisionStrategy,
     ArithmeticExercise.SQUARE_WITH_FIVE: SquareWithFiveStrategy,
     ArithmeticExercise.MULT_BY_ELEVEN: ElevenMultStrategy,
@@ -186,7 +183,7 @@ STRATEGY_MAP = {
 }
 
 DIVISION_EXERCISES = (
-    # ArithmeticExercise.ONE_DIGIT_DIVISION,
+    ArithmeticExercise.ONE_DIGIT_DIVISION,
     # ArithmeticExercise.TWO_DIGIT_DIVISION,
 )
 
