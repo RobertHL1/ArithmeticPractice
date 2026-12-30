@@ -1,4 +1,5 @@
 import random
+import re
 import time
 import tkinter as tk
 from abc import ABC, abstractmethod
@@ -18,26 +19,27 @@ from tkinter import ttk
 class ArithmeticExercise(Enum):
     BEGINNER_ADDITION = 1
     BASIC_SUBTRACTION_WITH_BORROWING = 2
-    BEGINNER_SUBTRACTION = 3
-    TIMES_TABLES = 4
-    ONE_DIGIT_DIVISION = 5
-    SQUARE_WITH_FIVE = 6
-    MULT_BY_ELEVEN = 7
-    SPECIAL_COMPLEMENT_MULT = 8
-    CENTERED_AROUND_FACTOR_OF_FIVE = 9
-    RANDOM = 10
-    INTERMEDIATE_ADDITION = 11
-    INTERMEDIATE_SUBTRACTION = 12
-    SQUARES = 13
-    TWO_BY_ONE_MULTIPLICATION = 14
-    THREE_BY_ONE_MULTIPLICATION = 15
-    TWO_BY_TWO_MULTIPLICATION = 16
+    BASIC_ADDITION_WITH_CARRYING = 3
+    BEGINNER_SUBTRACTION = 4
+    TIMES_TABLES = 5
+    ONE_DIGIT_DIVISION = 6
+    SQUARE_WITH_FIVE = 7
+    MULT_BY_ELEVEN = 8
+    SPECIAL_COMPLEMENT_MULT = 9
+    CENTERED_AROUND_FACTOR_OF_FIVE = 10
+    RANDOM = 11
+    INTERMEDIATE_ADDITION = 12
+    INTERMEDIATE_SUBTRACTION = 13
+    SQUARES = 14
+    TWO_BY_ONE_MULTIPLICATION = 15
+    THREE_BY_ONE_MULTIPLICATION = 16
+    TWO_BY_TWO_MULTIPLICATION = 17
 
 
 ONE_DIGIT_NUMBERS = list(range(2, 10))
 TWO_DIGIT_NUMBERS = list(range(10, 100))
 THREE_DIGIT_NUMBERS = list(range(100, 1000))
-TIMES_TABLES = list(range(2, 11))  # TODO: Decide what the limit is
+TIMES_TABLES = tuple(range(1, 11))
 DIVIDEND_DIGIT_OPTIONS = (2, 3, 4)
 DEFAULT_DIVIDEND_DIGITS = 2
 
@@ -83,15 +85,55 @@ class BasicSubtractionWithBorrowingStrategy(ExerciseStrategy):
         )
 
 
+class BasicAdditionWithCarryingStrategy(ExerciseStrategy):
+    def generate_exercise(self, *args, **kwargs) -> Question:
+        tens_digit = random.choice(range(1, 10))
+        units_digit_first = random.choice(range(9))
+        first_number = int(f"{tens_digit}{units_digit_first}")
+        second_number = random.choice(range(10 - units_digit_first, 11))
+        return Question(
+            f"{first_number} + {second_number}", first_number + second_number
+        )
+
+
 class IntermediateSubtractionStrategy(ExerciseStrategy):
     def generate_exercise(self, *args, **kwargs) -> Question:
         a, b = random.choices(THREE_DIGIT_NUMBERS, k=2)
         return Question(f"{a} − {b}", a - b)
 
 
+def parse_factors(text: str) -> tuple[int, ...]:
+    numbers = set()
+    for part in text.split(","):
+        match = re.fullmatch(r"([0-9]{1,2})(?:\s*[-–]\s*([0-9]{1,2}))?", part.strip())
+        if not match:
+            raise ValueError("Invalid number or range")
+        start = int(match[1])
+        end = int(match[2] or match[1])
+        if start < 1 or end < start:
+            raise ValueError("Invalid range bounds")
+        numbers.update(range(start, end + 1))
+    return tuple(sorted(numbers))
+
+
+def format_factors(numbers: set[int]) -> str:
+    parts = []
+    for n in sorted(numbers):
+        if n - 1 not in numbers:
+            start = n
+        if n + 1 not in numbers:
+            parts.append(str(n) if start == n else f"{start}-{n}")
+    return ", ".join(parts)
+
+
 class TimesTablesStrategy(ExerciseStrategy):
+    def __init__(self, tables=TIMES_TABLES, multipliers=TIMES_TABLES):
+        self.tables = tables
+        self.multipliers = multipliers
+
     def generate_exercise(self, *args, **kwargs) -> Question:
-        a, b = random.choices(TIMES_TABLES, k=2)
+        a = random.choice(self.tables)
+        b = random.choice(self.multipliers)
         return Question(f"{a} × {b}", a * b)
 
 
@@ -153,17 +195,17 @@ class CenteredAroundFactorofFiveStrategy(ExerciseStrategy):
         return Question(f"{n1} x {n2}", n1 * n2)
 
 
-def division_question(divisor: int, dividend_digits: int) -> Question:
-    quotient = random.randint(1, 10)
-    divisor = random.randint(1, 10)
-    return Question(f"{divisor * quotient} ÷ {divisor}", quotient)
-
-
 class OneDigitDivisionStrategy(ExerciseStrategy):
     def generate_exercise(
         self, dividend_digits: int = DEFAULT_DIVIDEND_DIGITS, *args
     ) -> Question:
-        return division_question(random.randint(2, 9), dividend_digits)
+        divisor = random.choice(ONE_DIGIT_NUMBERS)
+        min_dividend = 10 ** (dividend_digits - 1)
+        max_dividend = 10**dividend_digits - 1
+        min_quotient = (min_dividend + divisor - 1) // divisor
+        max_quotient = max_dividend // divisor
+        quotient = random.randint(min_quotient, max_quotient)
+        return Question(f"{divisor * quotient} ÷ {divisor}", quotient)
 
 
 STRATEGY_MAP = {
@@ -177,14 +219,13 @@ STRATEGY_MAP = {
     ArithmeticExercise.TWO_BY_TWO_MULTIPLICATION: TwoByTwoMultiplicationStrategy,
     ArithmeticExercise.SQUARES: SquaresStrategy,
     ArithmeticExercise.BASIC_SUBTRACTION_WITH_BORROWING: BasicSubtractionWithBorrowingStrategy,
+    ArithmeticExercise.BASIC_ADDITION_WITH_CARRYING: BasicAdditionWithCarryingStrategy,
     ArithmeticExercise.ONE_DIGIT_DIVISION: OneDigitDivisionStrategy,
     ArithmeticExercise.SQUARE_WITH_FIVE: SquareWithFiveStrategy,
     ArithmeticExercise.MULT_BY_ELEVEN: ElevenMultStrategy,
     ArithmeticExercise.SPECIAL_COMPLEMENT_MULT: SpecialComplementMultStrategy,
     ArithmeticExercise.CENTERED_AROUND_FACTOR_OF_FIVE: CenteredAroundFactorofFiveStrategy,
 }
-
-DIVISION_EXERCISES = (ArithmeticExercise.ONE_DIGIT_DIVISION,)
 
 CONCRETE_EXERCISES = [e for e in ArithmeticExercise if e != ArithmeticExercise.RANDOM]
 
@@ -314,8 +355,9 @@ class ArithmeticApp(tk.Tk):
 
         style = ttk.Style(self)
         style.configure("TButton", padding=(s, s // 2))
-        style.configure("TRadiobutton", padding=max(s // 4, 2))
-        style.configure("TCheckbutton", padding=max(s // 4, 2))
+        style.configure("Picker.TButton", padding=(s // 2, 1))
+        style.configure("TRadiobutton", padding=(max(s // 4, 2), 0))
+        style.configure("TCheckbutton", padding=(max(s // 4, 2), 0))
         style.configure("TLabelframe", padding=s // 2)
 
     def _change_font_size(self, delta: int):
@@ -355,7 +397,7 @@ class ArithmeticApp(tk.Tk):
     # ----------------------------------------------------------------------
 
     def _build_setup_frame(self):
-        self.setup_frame = ttk.Frame(self, padding=20)
+        self.setup_frame = ttk.Frame(self, padding=(20, 10))
 
         header = ttk.Frame(self.setup_frame)
         header.pack(fill="x")
@@ -426,6 +468,35 @@ class ArithmeticApp(tk.Tk):
             state="readonly",
         )
         self.dividend_digits_select.pack(side="left", padx=(8, 0))
+
+        table_row = ttk.Frame(ex_box)
+        table_row.grid(
+            row=(len(ArithmeticExercise) + 1) // 2 + 1,
+            column=0,
+            columnspan=2,
+            sticky="w",
+            pady=(6, 0),
+        )
+        self.factor_fields = []
+        self.factor_buttons = []
+        for label, title in (
+            ("Tables", "Pick tables"),
+            ("× Multiply by", "Pick multipliers"),
+        ):
+            ttk.Label(table_row, text=label).pack(side="left")
+            field = ttk.Entry(table_row, width=10)
+            field.insert(0, "1-10")
+            field.pack(side="left", padx=8)
+            self.factor_fields.append(field)
+            button = ttk.Button(
+                table_row,
+                text="Pick…",
+                width=5,
+                style="Picker.TButton",
+                command=lambda f=field, t=title: self._pick_factors(f, t),
+            )
+            button.pack(side="left", padx=(0, 8))
+            self.factor_buttons.append(button)
 
         self.filter_box = ttk.LabelFrame(
             self.setup_frame,
@@ -517,6 +588,116 @@ class ArithmeticApp(tk.Tk):
 
         self._update_filter_state()
 
+    def _pick_factors(self, field, title):
+        dialog = tk.Toplevel(self)
+        dialog.title(title)
+        dialog.transient(self)
+        panel = ttk.Frame(dialog, padding=12)
+        panel.pack(fill="both", expand=True)
+        actions = ttk.Frame(panel)
+        actions.pack(fill="x")
+        hint = ttk.Label(panel, font=self.f_hint)
+        hint.pack(anchor="w", pady=6)
+        grid = ttk.Frame(panel)
+        grid.pack()
+        footer = ttk.Frame(panel)
+        footer.pack(fill="x", pady=(8, 0))
+        count = ttk.Label(footer)
+        count.pack(side="left")
+        buttons = {}
+        picks = set()
+        choosing_range = tk.BooleanVar(dialog, False)
+        first = None
+
+        def render():
+            message = "Click numbers to add or remove them."
+            if choosing_range.get():
+                message = (
+                    "Click the first number of the new range."
+                    if first is None
+                    else "Click the last number."
+                )
+            hint.configure(text=message)
+            for n, button in buttons.items():
+                button.configure(
+                    bg="#165748" if n in picks else "white",
+                    fg="white" if n in picks else "#192b29",
+                    relief="sunken" if n in picks else "raised",
+                )
+            count.configure(text=f"{len(picks)} selected")
+            apply_button.configure(
+                state="normal" if picks and not choosing_range.get() else "disabled"
+            )
+
+        def replace(values):
+            nonlocal first, picks
+            picks = set(values)
+            first = None
+            choosing_range.set(False)
+            render()
+
+        def change_range_mode():
+            nonlocal first
+            first = None
+            render()
+
+        def toggle(n):
+            nonlocal first
+            if not choosing_range.get():
+                picks.symmetric_difference_update({n})
+            elif first is None:
+                first = n
+                picks.clear()
+                picks.add(n)
+            else:
+                replace(range(min(first, n), max(first, n) + 1))
+                return
+            render()
+
+        def apply():
+            field.delete(0, "end")
+            field.insert(0, format_factors(picks))
+            self.setup_error.configure(text="")
+            dialog.destroy()
+
+        for limit in (10, 12):
+            ttk.Button(
+                actions,
+                text=f"1–{limit}",
+                width=5,
+                command=lambda end=limit: replace(range(1, end + 1)),
+            ).pack(side="left")
+        ttk.Checkbutton(
+            actions,
+            text="Set range",
+            variable=choosing_range,
+            command=change_range_mode,
+        ).pack(side="left", padx=8)
+        ttk.Button(actions, text="Clear", width=5, command=lambda: replace([])).pack(
+            side="right"
+        )
+        for n in range(1, 100):
+            button = tk.Button(
+                grid,
+                text=str(n),
+                width=3,
+                font=self.f_hint,
+                command=lambda value=n: toggle(value),
+            )
+            button.grid(row=(n - 1) // 10, column=(n - 1) % 10, padx=1, pady=1)
+            buttons[n] = button
+        apply_button = ttk.Button(footer, text="Apply", command=apply)
+        apply_button.pack(side="right")
+        ttk.Button(footer, text="Cancel", command=dialog.destroy).pack(side="right")
+        try:
+            values = parse_factors(field.get())
+        except ValueError:
+            values = ()
+        replace(values)
+        dialog.bind("<Escape>", lambda event: dialog.destroy())
+        dialog.grab_set()
+        dialog.focus_set()
+
     def _set_all_filters(self, value: bool):
         for var in self.filter_vars.values():
             var.set(value)
@@ -534,8 +715,14 @@ class ArithmeticApp(tk.Tk):
         ):
             w.configure(state=state)
 
-        has_division = mode in DIVISION_EXERCISES or (
-            is_random and any(self.filter_vars[e].get() for e in DIVISION_EXERCISES)
+        has_tables = mode == ArithmeticExercise.TIMES_TABLES or (
+            is_random and self.filter_vars[ArithmeticExercise.TIMES_TABLES].get()
+        )
+        for field in (*self.factor_fields, *self.factor_buttons):
+            field.configure(state="normal" if has_tables else "disabled")
+
+        has_division = mode == ArithmeticExercise.ONE_DIGIT_DIVISION or (
+            is_random and self.filter_vars[ArithmeticExercise.ONE_DIGIT_DIVISION].get()
         )
         self.dividend_digits_select.configure(
             state="readonly" if has_division else "disabled"
@@ -779,6 +966,21 @@ class ArithmeticApp(tk.Tk):
         self.duration = duration
 
         self.strategies = {e: get_strategy(e) for e in self.pool}
+        if ArithmeticExercise.TIMES_TABLES in self.pool:
+            factors = []
+            for field in self.factor_fields:
+                try:
+                    factors.append(parse_factors(field.get()))
+                except ValueError:
+                    self.setup_error.config(
+                        text="Use numbers from 1 to 99 or ascending ranges, e.g. 3, 6, 8-12."
+                    )
+                    self._show(self.setup_frame)
+                    field.focus_set()
+                    return
+            self.strategies[ArithmeticExercise.TIMES_TABLES] = TimesTablesStrategy(
+                *factors
+            )
 
         self.correct = 0
         self.incorrect = 0
@@ -845,7 +1047,7 @@ class ArithmeticApp(tk.Tk):
         exercise = random.choice(self.pool)
         strategy = self.strategies[exercise]
 
-        while True:
+        for _ in range(31):
             question = strategy.generate_exercise(self.dividend_digits)
             if question.text not in self.recent_questions:
                 break

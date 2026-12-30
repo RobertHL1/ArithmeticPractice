@@ -27,9 +27,34 @@ function subtractionWithBorrowing() {
   return binaryQuestion(a, '−', b, a - b);
 }
 
+function parseFactors(text) {
+  const numbers = new Set();
+  for (const part of text.split(',')) {
+    const match = part.trim().match(/^(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?$/);
+    if (!match) return null;
+    const start = Number(match[1]);
+    const end = Number(match[2] ?? match[1]);
+    if (start < 1 || end < start) return null;
+    for (let n = start; n <= end; n++) numbers.add(n);
+  }
+  return [...numbers];
+}
+
+function formatFactors(numbers) {
+  const sorted = [...numbers].sort((a, b) => a - b);
+  const parts = [];
+  for (let i = 0; i < sorted.length; i++) {
+    const start = sorted[i];
+    while (sorted[i + 1] === sorted[i] + 1) i++;
+    parts.push(start === sorted[i] ? start : `${start}-${sorted[i]}`);
+  }
+  return parts.join(', ');
+}
+
 function timesTables() {
-  const a = randomInt(2, 10);
-  const b = randomInt(2, 10);
+  const [tables, multipliers] = session.factors;
+  const a = tables[randomInt(0, tables.length - 1)];
+  const b = multipliers[randomInt(0, multipliers.length - 1)];
   return binaryQuestion(a, '×', b, a * b);
 }
 
@@ -81,6 +106,8 @@ const duration = byId('duration');
 const customDuration = byId('custom-duration');
 const customSeconds = byId('custom-seconds');
 const filters = byId('random-filters');
+const tableOptions = byId('table-options');
+const factorFields = [byId('tables'), byId('multipliers')];
 const exerciseList = byId('exercise-list');
 const setupError = byId('setup-error');
 const answerInput = byId('answer');
@@ -122,6 +149,82 @@ for (const [id, exercise] of Object.entries(exercises)) {
   checks.set(id, check);
 }
 
+function initFactorPicker() {
+  const dialog = byId('picker');
+  const grid = byId('number-grid');
+  const range = byId('pick-range');
+  const apply = byId('apply-picks');
+  let field;
+  let picks;
+  let choosingRange = false;
+  let first = null;
+
+  function render() {
+    range.setAttribute('aria-pressed', choosingRange);
+    byId('picker-help').textContent = !choosingRange ? 'Click numbers to add or remove them.'
+      : first === null ? 'Click the first number of the new range.' : 'Click the last number.';
+    for (const button of grid.children) {
+      button.setAttribute('aria-pressed', picks.has(Number(button.textContent)));
+    }
+    byId('pick-count').textContent = `${picks.size} selected`;
+    apply.disabled = !picks.size || choosingRange;
+  }
+
+  function replace(values) {
+    picks = new Set(values);
+    choosingRange = false;
+    first = null;
+    render();
+  }
+
+  for (let n = 1; n <= 99; n++) {
+    const button = document.createElement('button');
+    button.className = 'secondary';
+    button.textContent = n;
+    button.addEventListener('click', () => {
+      if (!choosingRange) {
+        if (!picks.delete(n)) picks.add(n);
+      } else if (first === null) {
+        first = n;
+        picks = new Set([n]);
+      } else {
+        for (let i = Math.min(first, n); i <= Math.max(first, n); i++) picks.add(i);
+        choosingRange = false;
+        first = null;
+      }
+      render();
+    });
+    grid.append(button);
+  }
+
+  for (const input of factorFields) {
+    const opener = byId(`pick-${input.id}`);
+    opener.addEventListener('click', () => {
+      field = input;
+      byId('picker-title').textContent = opener.textContent;
+      replace(parseFactors(field.value) ?? []);
+      dialog.showModal();
+      grid.scrollTop = 0;
+    });
+  }
+  range.addEventListener('click', () => {
+    choosingRange = !choosingRange;
+    first = null;
+    render();
+  });
+  byId('first-ten').addEventListener('click', () => replace(parseFactors('1-10')));
+  byId('first-twelve').addEventListener('click', () => replace(parseFactors('1-12')));
+  byId('clear-picks').addEventListener('click', () => replace([]));
+  byId('cancel-picks').addEventListener('click', () => dialog.close());
+  apply.addEventListener('click', () => {
+    field.value = formatFactors(picks);
+    clearSetupError();
+    dialog.close();
+  });
+}
+
+initFactorPicker();
+
 function showScreen(id) {
   for (const screen of screens) {
     screen.hidden = screen.id !== id;
@@ -132,10 +235,14 @@ function clearSetupError() {
   setupError.hidden = true;
   setupError.textContent = '';
   customSeconds.removeAttribute('aria-invalid');
+  for (const field of factorFields) field.removeAttribute('aria-invalid');
 }
 
 function updateSetup() {
-  filters.hidden = mode.querySelector('input:checked').value !== randomMode;
+  const selected = mode.querySelector('input:checked').value;
+  filters.hidden = selected !== randomMode;
+  tableOptions.hidden = selected !== 'timesTables'
+    && !(selected === randomMode && checks.get('timesTables').checked);
   clearSetupError();
 }
 
@@ -162,6 +269,19 @@ function startSession() {
     return;
   }
 
+  const factors = [];
+  if (pool.includes('timesTables')) {
+    for (const field of factorFields) {
+      const values = parseFactors(field.value);
+      if (!values) {
+        field.setAttribute('aria-invalid', 'true');
+        setupProblem('Enter numbers from 1 to 99 or ascending ranges, separated by commas.', field);
+        return;
+      }
+      factors.push(values);
+    }
+  }
+
   const durationValue = duration.querySelector('input:checked').value;
   let seconds = Number(durationValue);
   if (durationValue === 'custom') {
@@ -176,6 +296,7 @@ function startSession() {
   cancelTimer();
   session = {
     pool,
+    factors,
     question: null,
     correct: 0,
     incorrect: 0,
@@ -324,7 +445,7 @@ function setAllChecks(checked) {
   for (const check of checks.values()) {
     check.checked = checked;
   }
-  clearSetupError();
+  updateSetup();
 }
 
 mode.addEventListener('change', updateSetup);
@@ -333,7 +454,9 @@ customSeconds.addEventListener('input', () => {
   customDuration.checked = true;
   clearSetupError();
 });
-exerciseList.addEventListener('change', clearSetupError);
+exerciseList.addEventListener('change', updateSetup);
+tableOptions.addEventListener('input', clearSetupError);
+updateSetup();
 byId('select-all').addEventListener('click', () => setAllChecks(true));
 byId('select-none').addEventListener('click', () => setAllChecks(false));
 byId('setup-form').addEventListener('submit', (event) => {

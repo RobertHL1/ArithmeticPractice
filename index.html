@@ -51,6 +51,22 @@
             <div class="exercise-list" id="exercise-list"></div>
           </fieldset>
 
+          <fieldset id="table-options">
+            <legend>Times Tables</legend>
+            <div class="table-factors">
+              <div>
+                <label>Tables<input id="tables" type="text" value="1-10" aria-describedby="table-hint"></label>
+                <button type="button" class="secondary" id="pick-tables" aria-haspopup="dialog">Pick tables</button>
+              </div>
+              <span aria-hidden="true">×</span>
+              <div>
+                <label>Multiply by<input id="multipliers" type="text" value="1-10" aria-describedby="table-hint"></label>
+                <button type="button" class="secondary" id="pick-multipliers" aria-haspopup="dialog">Pick multipliers</button>
+              </div>
+            </div>
+            <small id="table-hint">Pick numbers from 1 to 99 or type a list like 3, 6, 8-12.</small>
+          </fieldset>
+
           <p id="setup-error" class="error" role="alert" hidden></p>
           <div class="setup-actions">
             <button class="primary" type="submit">Start practice</button>
@@ -104,5 +120,21 @@
       </div>
     </section>
   </main>
+  <dialog id="picker" class="panel" aria-labelledby="picker-title">
+    <h2 id="picker-title"></h2>
+    <div class="picker-actions">
+      <button class="secondary" id="first-ten">1–10</button>
+      <button class="secondary" id="first-twelve">1–12</button>
+      <button class="secondary" id="pick-range" aria-pressed="false">Set range</button>
+      <button class="text-button" id="clear-picks">Clear</button>
+    </div>
+    <p id="picker-help" role="status"></p>
+    <div id="number-grid"></div>
+    <div class="picker-actions">
+      <output id="pick-count"></output>
+      <button class="secondary" id="cancel-picks">Cancel</button>
+      <button class="primary" id="apply-picks">Apply</button>
+    </div>
+  </dialog>
 </body>
 </html>
