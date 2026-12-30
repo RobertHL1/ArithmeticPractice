@@ -287,7 +287,7 @@ function initFactorPicker() {
     const opener = byId(`pick-${input.id}`);
     opener.addEventListener('click', () => {
       field = input;
-      byId('picker-title').textContent = opener.textContent;
+      byId('picker-title').textContent = input.labels[0].textContent.trim();
       replace(parseFactors(field.value) ?? []);
       dialog.showModal();
       grid.scrollTop = 0;
@@ -300,6 +300,7 @@ function initFactorPicker() {
   });
   byId('first-ten').addEventListener('click', () => replace(parseFactors('1-10')));
   byId('first-twelve').addEventListener('click', () => replace(parseFactors('1-12')));
+  byId('first-fifteen').addEventListener('click', () => replace(parseFactors('1-15')));
   byId('clear-picks').addEventListener('click', () => replace([]));
   byId('cancel-picks').addEventListener('click', () => dialog.close());
   apply.addEventListener('click', () => {

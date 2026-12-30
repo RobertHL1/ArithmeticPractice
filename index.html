@@ -64,13 +64,13 @@
             <legend>Times Tables</legend>
             <div class="table-factors">
               <div>
-                <label>Tables<input id="tables" type="text" value="1-10" aria-describedby="table-hint"></label>
-                <button type="button" class="secondary" id="pick-tables" aria-haspopup="dialog">Pick tables</button>
+                <label>First number range<input id="tables" type="text" value="1-10" aria-describedby="table-hint"></label>
+                <button type="button" class="secondary" id="pick-tables" aria-haspopup="dialog" aria-label="Pick numbers for the first number range">Pick numbers</button>
               </div>
               <span aria-hidden="true">×</span>
               <div>
-                <label>Multiply by<input id="multipliers" type="text" value="1-10" aria-describedby="table-hint"></label>
-                <button type="button" class="secondary" id="pick-multipliers" aria-haspopup="dialog">Pick multipliers</button>
+                <label>Second number range<input id="multipliers" type="text" value="1-10" aria-describedby="table-hint"></label>
+                <button type="button" class="secondary" id="pick-multipliers" aria-haspopup="dialog" aria-label="Pick numbers for the second number range">Pick numbers</button>
               </div>
             </div>
             <small id="table-hint">Pick numbers from 1 to 99 or type a list like 3, 6, 8-12.</small>
@@ -139,6 +139,7 @@
     <div class="picker-actions">
       <button class="secondary" id="first-ten">1–10</button>
       <button class="secondary" id="first-twelve">1–12</button>
+      <button class="secondary" id="first-fifteen">1–15</button>
       <button class="secondary" id="pick-range" aria-pressed="false">Set range</button>
       <button class="text-button" id="clear-picks">Clear</button>
     </div>

@@ -103,6 +103,10 @@ legend { padding-inline: 0.35rem; }
 .table-factors span { margin-top: 1.8rem; line-height: 2.8rem; }
 .table-factors input { display: block; margin-top: 0.3rem; }
 .table-factors button { width: 100%; margin-top: 0.5rem; padding-inline: 0.25rem; }
+@media (max-width: 36rem) {
+  .table-factors { grid-template-columns: 1fr; gap: 0.4rem; }
+  .table-factors span { margin: 0; line-height: 1; text-align: center; }
+}
 
 #picker {
   width: min(36rem, 96vw);

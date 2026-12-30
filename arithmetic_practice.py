@@ -566,23 +566,20 @@ class ArithmeticApp(tk.Tk):
         )
         self.factor_fields = []
         self.factor_buttons = []
-        for label, title in (
-            ("Tables", "Pick tables"),
-            ("× Multiply by", "Pick multipliers"),
-        ):
-            ttk.Label(table_row, text=label).pack(side="left")
-            field = ttk.Entry(table_row, width=10)
+        for title in ("First number range", "Second number range"):
+            if self.factor_fields:
+                ttk.Label(table_row, text="×").pack(side="left", padx=4)
+            field = ttk.Entry(table_row, width=8)
             field.insert(0, "1-10")
-            field.pack(side="left", padx=8)
             self.factor_fields.append(field)
             button = ttk.Button(
                 table_row,
-                text="Pick…",
-                width=5,
+                text=title,
                 style="Picker.TButton",
                 command=lambda f=field, t=title: self._pick_factors(f, t),
             )
-            button.pack(side="left", padx=(0, 8))
+            button.pack(side="left", padx=4)
+            field.pack(side="left")
             self.factor_buttons.append(button)
 
         divisor_row = ttk.Frame(ex_box)
@@ -775,7 +772,7 @@ class ArithmeticApp(tk.Tk):
             self.setup_error.configure(text="")
             dialog.destroy()
 
-        for limit in (10, 12):
+        for limit in (10, 12, 15):
             ttk.Button(
                 actions,
                 text=f"1–{limit}",
