@@ -71,10 +71,26 @@ class IntermediateAdditionStrategy(ExerciseStrategy):
         return Question(f"{a} + {b}", a + b)
 
 
-class BeginnerSubtractionStrategy(ExerciseStrategy):
+class SubtractionStrategy(ExerciseStrategy):
+    numbers: list[int]
+
+    def __init__(self, positive_only=False):
+        self.positive_only = positive_only
+
     def generate_exercise(self, *args, **kwargs) -> Question:
-        a, b = random.choices(TWO_DIGIT_NUMBERS, k=2)
+        if self.positive_only:
+            a, b = sorted(random.sample(self.numbers, 2), reverse=True)
+        else:
+            a, b = random.choices(self.numbers, k=2)
         return Question(f"{a} − {b}", a - b)
+
+
+class BeginnerSubtractionStrategy(SubtractionStrategy):
+    numbers = TWO_DIGIT_NUMBERS
+
+
+class IntermediateSubtractionStrategy(SubtractionStrategy):
+    numbers = THREE_DIGIT_NUMBERS
 
 
 class BasicSubtractionWithBorrowingStrategy(ExerciseStrategy):
@@ -97,12 +113,6 @@ class BasicAdditionWithCarryingStrategy(ExerciseStrategy):
         return Question(
             f"{first_number} + {second_number}", first_number + second_number
         )
-
-
-class IntermediateSubtractionStrategy(ExerciseStrategy):
-    def generate_exercise(self, *args, **kwargs) -> Question:
-        a, b = random.choices(THREE_DIGIT_NUMBERS, k=2)
-        return Question(f"{a} − {b}", a - b)
 
 
 def parse_factors(text: str) -> tuple[int, ...]:
@@ -369,7 +379,7 @@ class ArithmeticApp(tk.Tk):
         self._bind_zoom_keys()
 
         # Settings state
-        self.mode_var = tk.IntVar(value=ArithmeticExercise.RANDOM.value)
+        self.mode_var = tk.IntVar(value=ArithmeticExercise.TIMES_TABLES.value)
         self.dividend_digits_var = tk.IntVar(value=DEFAULT_DIVIDEND_DIGITS)
         self.duration_var = tk.IntVar(value=120)
         self.custom_seconds_var = tk.IntVar(value=90)
@@ -555,6 +565,12 @@ class ArithmeticApp(tk.Tk):
             state="readonly",
         )
         self.dividend_digits_select.pack(side="left", padx=(8, 0))
+        self.positive_subtraction = tk.BooleanVar(value=True)
+        self.positive_check = ttk.Checkbutton(
+            dividend_row, text="Subtraction: positive answers only",
+            variable=self.positive_subtraction,
+        )
+        self.positive_check.pack(side="left", padx=(20, 0))
 
         table_row = ttk.Frame(ex_box)
         table_row.grid(
@@ -830,6 +846,13 @@ class ArithmeticApp(tk.Tk):
             self.select_none_btn,
         ):
             w.configure(state=state)
+
+        has_subtraction = any(
+            mode == exercise or (is_random and self.filter_vars[exercise].get())
+            for exercise in (ArithmeticExercise.BEGINNER_SUBTRACTION,
+                             ArithmeticExercise.INTERMEDIATE_SUBTRACTION)
+        )
+        self.positive_check.configure(state="normal" if has_subtraction else "disabled")
 
         has_tables = mode == ArithmeticExercise.TIMES_TABLES or (
             is_random and self.filter_vars[ArithmeticExercise.TIMES_TABLES].get()
@@ -1110,6 +1133,9 @@ class ArithmeticApp(tk.Tk):
         self.duration = duration
 
         self.strategies = {e: get_strategy(e) for e in self.pool}
+        for strategy in self.strategies.values():
+            if isinstance(strategy, SubtractionStrategy):
+                strategy.positive_only = self.positive_subtraction.get()
         if ArithmeticExercise.DIVISIBILITY in self.pool:
             divisors = [d for d, var in self.divisor_vars.items() if var.get()]
             if not divisors:

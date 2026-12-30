@@ -15,9 +15,20 @@ function addition(min, max) {
 }
 
 function subtraction(min, max) {
-  const a = randomInt(min, max);
-  const b = randomInt(min, max);
+  let a = randomInt(min, max);
+  let b = randomInt(min, session.positiveSubtraction ? max - 1 : max);
+  if (session.positiveSubtraction && b >= a) {
+    // Skip a when sampling the second number, then put the larger one first.
+    [a, b] = [b + 1, a];
+  }
   return binaryQuestion(a, '−', b, a - b);
+}
+
+function additionWithCarrying() {
+  const units = randomInt(1, 9);
+  const a = randomInt(1, 9) * 10 + units;
+  const b = randomInt(10 - units, 9);
+  return binaryQuestion(a, '+', b, a + b);
 }
 
 function subtractionWithBorrowing() {
@@ -55,7 +66,7 @@ function timesTables() {
   const [tables, multipliers] = session.factors;
   const a = tables[randomInt(0, tables.length - 1)];
   const b = multipliers[randomInt(0, multipliers.length - 1)];
-  return binaryQuestion(a, '×', b, a * b);
+  return multiplication(a, b);
 }
 
 function explainDivisibility(n, d) {
@@ -127,6 +138,28 @@ function basicDivision() {
   return binaryQuestion(divisor * quotient, '÷', divisor, quotient);
 }
 
+function oneDigitDivision() {
+  const divisor = randomInt(2, 9);
+  const min = 10 ** (session.dividendDigits - 1);
+  const quotient = randomInt(Math.ceil(min / divisor), Math.floor((min * 10 - 1) / divisor));
+  return binaryQuestion(divisor * quotient, '÷', divisor, quotient);
+}
+
+function multiplication(a, b) {
+  return binaryQuestion(a, '×', b, a * b);
+}
+
+function centeredMultiplication() {
+  const center = 5 * randomInt(1, 18);
+  const distance = randomInt(1, Math.min(center - 1, 10));
+  return multiplication(center - distance, center + distance);
+}
+
+function square() {
+  const n = randomInt(1, 99);
+  return { text: `${n}²`, answer: n ** 2 };
+}
+
 const fiveEndingSquares = Array.from({ length: 9 }, (_, i) => {
   const base = 15 + i * 10;
   return { text: `${base}²`, answer: base ** 2 };
@@ -138,28 +171,34 @@ function squareEndingInFive(recent) {
 }
 
 function multiplyByEleven() {
-  const n = randomInt(10, 99);
-  return binaryQuestion(n, '×', 11, n * 11);
+  return multiplication(randomInt(10, 99), 11);
 }
 
 function complementMultiplication() {
   const tens = randomInt(1, 9) * 10;
   const units = randomInt(1, 9);
-  const a = tens + units;
-  const b = tens + 10 - units;
-  return binaryQuestion(a, '×', b, a * b);
+  return multiplication(tens + units, tens + 10 - units);
 }
 
 const exercises = {
   beginnerAddition: { label: 'Beginner Addition', generate: () => addition(10, 99) },
-  borrowing: { label: 'Basic Subtraction With Borrowing', generate: subtractionWithBorrowing },
+  carrying: { label: 'Basic Addition With Carrying', generate: additionWithCarrying },
+  intermediateAddition: { label: 'Intermediate Addition', generate: () => addition(100, 999) },
   beginnerSubtraction: { label: 'Beginner Subtraction', generate: () => subtraction(10, 99), signed: true },
+  borrowing: { label: 'Basic Subtraction With Borrowing', generate: subtractionWithBorrowing },
+  intermediateSubtraction: { label: 'Intermediate Subtraction', generate: () => subtraction(100, 999), signed: true },
   timesTables: { label: 'Times Tables', generate: timesTables },
-  basicDivision: { label: 'Basic Division', generate: basicDivision },
-  divisibility: { label: 'Divisibility', generate: divisibility },
-  squareWithFive: { label: 'Squares Ending in 5', generate: squareEndingInFive },
+  twoByOne: { label: '2-Digit × 1-Digit', generate: () => multiplication(randomInt(10, 99), randomInt(2, 9)) },
+  threeByOne: { label: '3-Digit × 1-Digit', generate: () => multiplication(randomInt(100, 999), randomInt(2, 9)) },
+  twoByTwo: { label: '2-Digit × 2-Digit', generate: () => multiplication(randomInt(10, 99), randomInt(10, 99)) },
   multiplyByEleven: { label: 'Multiplication by 11', generate: multiplyByEleven },
   complementMultiplication: { label: 'Complement Multiplication', generate: complementMultiplication },
+  centeredMultiplication: { label: 'Centered Around a Multiple of 5', generate: centeredMultiplication },
+  squares: { label: 'Squares', generate: square },
+  squareWithFive: { label: 'Squares Ending in 5', generate: squareEndingInFive },
+  basicDivision: { label: 'Basic Division', generate: basicDivision },
+  oneDigitDivision: { label: 'One-Digit Division', generate: oneDigitDivision },
+  divisibility: { label: 'Divisibility', generate: divisibility },
 };
 
 const byId = (id) => document.getElementById(id);
@@ -195,7 +234,7 @@ for (const [id, text] of [[randomMode, 'Random'], ...Object.entries(exercises).m
   radio.type = 'radio';
   radio.name = 'mode';
   radio.value = id;
-  radio.checked = id === randomMode;
+  radio.checked = id === 'timesTables';
   const caption = document.createElement('span');
   caption.textContent = text;
   choice.append(radio, caption);
@@ -328,10 +367,11 @@ function clearSetupError() {
 function updateSetup() {
   const selected = mode.querySelector('input:checked').value;
   filters.hidden = selected !== randomMode;
-  byId('divisor-options').hidden = selected !== 'divisibility'
-    && !(selected === randomMode && checks.get('divisibility').checked);
-  tableOptions.hidden = selected !== 'timesTables'
-    && !(selected === randomMode && checks.get('timesTables').checked);
+  const includes = id => selected === id || (selected === randomMode && checks.get(id).checked);
+  byId('subtraction-options').hidden = !includes('beginnerSubtraction') && !includes('intermediateSubtraction');
+  byId('division-options').hidden = !includes('oneDigitDivision');
+  byId('divisor-options').hidden = !includes('divisibility');
+  tableOptions.hidden = !includes('timesTables');
   clearSetupError();
 }
 
@@ -390,6 +430,8 @@ function startSession() {
   cancelTimer();
   session = {
     pool,
+    dividendDigits: Number(byId('division-options').querySelector('input:checked').value),
+    positiveSubtraction: byId('positive-subtraction').checked,
     divisors,
     factors,
     question: null,
@@ -429,7 +471,7 @@ function nextQuestion() {
   session.question = question;
   byId('category').textContent = exercise.label;
   byId('question').textContent = question.text;
-  toggleSign.hidden = !exercise.signed;
+  toggleSign.hidden = !exercise.signed || session.positiveSubtraction;
   answerInput.value = '';
   const binary = typeof question.answer === 'boolean';
   byId('question').classList.toggle('divisibility', binary);

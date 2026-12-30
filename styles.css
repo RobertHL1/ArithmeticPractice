@@ -42,7 +42,9 @@ h1 {
   padding: clamp(1rem, 4vw, 2rem);
 }
 
-.settings, .exercise-list {
+.settings { display: grid; gap: 1.5rem; }
+
+.exercise-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
@@ -140,6 +142,11 @@ legend { padding-inline: 0.35rem; }
   gap: 0.5rem;
 }
 
+#exercise-choices { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+#duration .choice-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+#division-options .choice-grid { grid-template-columns: repeat(3, 1fr); }
+#dividend-hint { margin-bottom: 0.6rem; color: var(--muted); }
+
 .choice {
   position: relative;
   display: grid;
@@ -169,7 +176,7 @@ legend { padding-inline: 0.35rem; }
 .choice input:checked + span { color: #fff; background: var(--accent); border-color: var(--accent); }
 .choice input:focus-visible + span { outline: 3px solid #257d69; outline-offset: 3px; }
 
-.custom-duration { margin-top: 0.5rem; }
+.custom-duration { margin-top: 0.5rem; max-width: 22rem; }
 .filter-actions { display: flex; gap: 0.4rem; margin-bottom: 0.35rem; }
 .exercise-list { gap: 0.35rem 0.6rem; }
 
@@ -321,8 +328,16 @@ legend { padding-inline: 0.35rem; }
   white-space: nowrap;
 }
 
+@media (max-width: 48rem) {
+  #duration .choice-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
 @media (max-width: 32rem) {
   .settings, .exercise-list { grid-template-columns: minmax(0, 1fr); }
+  #duration .choice-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #exercise-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #exercise-choices .choice:first-child { grid-column: 1 / -1; }
+  .choice span { font-size: 0.9rem; padding-inline: 0.25rem; overflow-wrap: anywhere; }
   .setup-actions .primary { width: 100%; }
   .answer-controls button { padding-inline: 0.65rem; }
 }
