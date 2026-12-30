@@ -233,6 +233,15 @@ legend { padding-inline: 0.35rem; }
   overflow-wrap: break-word;
 }
 
+#divisor-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(3rem, 1fr));
+  gap: 0.4rem;
+}
+#divisor-list span { padding-inline: 0; }
+.question.divisibility { font-size: clamp(1.8rem, 5vw, 3.2rem); }
+#yes-no button { min-width: 7rem; font-size: 1.2rem; }
+
 .answer-controls {
   display: flex;
   justify-content: center;
@@ -258,6 +267,17 @@ legend { padding-inline: 0.35rem; }
 .feedback, .expiry-message { margin-top: 0.7rem; }
 .feedback { min-height: 1.5rem; color: var(--accent); }
 .feedback.error, .expiry-message { color: var(--danger); }
+.feedback.worked, #final-correction:not([hidden]) {
+  white-space: pre-line;
+  text-align: left;
+  line-height: 1.65;
+  color: var(--ink);
+  background: #edf4ed;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  max-width: 36rem;
+  margin: 1rem auto;
+}
 .expiry-message { font-weight: 700; }
 
 .game-actions { padding-top: 0.85rem; border-top: 1px solid var(--line); }

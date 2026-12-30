@@ -51,6 +51,15 @@
             <div class="exercise-list" id="exercise-list"></div>
           </fieldset>
 
+          <fieldset id="divisor-options">
+            <legend>Divisibility by</legend>
+            <div class="filter-actions">
+              <button type="button" class="text-button" id="all-divisors">Select all</button>
+              <button type="button" class="text-button" id="no-divisors">Clear</button>
+            </div>
+            <div id="divisor-list"></div>
+          </fieldset>
+
           <fieldset id="table-options">
             <legend>Times Tables</legend>
             <div class="table-factors">
@@ -84,6 +93,10 @@
       <div class="question-area">
         <p class="category" id="category"></p>
         <p id="question" class="question" aria-live="polite" aria-atomic="true"></p>
+        <div class="answer-controls" id="yes-no" hidden>
+          <button class="primary" id="yes" aria-keyshortcuts="Y">Yes (Y)</button>
+          <button class="primary" id="no" aria-keyshortcuts="N">No (N)</button>
+        </div>
         <form id="answer-form">
           <label class="visually-hidden" for="answer">Your answer</label>
           <div class="answer-controls">
@@ -95,6 +108,7 @@
         <p class="hint" id="answer-hint">Correct answers advance automatically. Press Enter or Submit to record a wrong answer.</p>
         <p class="expiry-message" id="expiry-message" role="status" hidden>Time’s up. Finish this question, or skip it to see your results.</p>
         <p class="feedback" id="feedback" role="status"></p>
+        <button class="primary" type="button" id="continue" hidden>Next question</button>
       </div>
       <div class="game-actions">
         <button type="button" class="text-button" id="menu" aria-keyshortcuts="M Escape">Back to setup (M)</button>

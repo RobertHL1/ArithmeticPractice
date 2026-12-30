@@ -58,6 +58,69 @@ function timesTables() {
   return binaryQuestion(a, '×', b, a * b);
 }
 
+function explainDivisibility(n, d) {
+  const digits = [...String(n)].map(Number);
+  const last = n % 10;
+  const steps = [];
+  function check(value, divisor) {
+    if (value < 0) {
+      steps.push(`The sign does not change divisibility. Check ${-value}.`);
+      value = -value;
+    }
+    const q = Math.floor(value / divisor);
+    const r = value - q * divisor;
+    return r === 0 ? `${value} = ${divisor} × ${q}, an exact multiple.`
+      : `${value} = ${divisor} × ${q} + ${r}, so the remainder is ${r}.`;
+  }
+  if (d === 2 || d === 6) {
+    if (d === 6) steps.push('Both tests must pass for 6.');
+    steps.push(`The last digit is ${last}, which is ${last % 2 ? 'odd' : 'even'}. ${last % 2 ? 'Fails' : 'Passes'} the test for 2.`);
+  }
+  if ([3, 6, 9].includes(d)) {
+    const sum = digits.reduce((a, b) => a + b, 0);
+    const divisor = d === 6 ? 3 : d;
+    steps.push(`Add the digits and check whether the sum is a multiple of ${divisor}.`,
+      `${digits.join(' + ')} = ${sum}`, check(sum, divisor));
+  } else if (d === 4 || d === 8) {
+    const tail = String(n).slice(d === 4 ? -2 : -3);
+    steps.push(`The last ${tail.length} digits are ${tail}. Check whether ${Number(tail)} is a multiple of ${d}.`, check(Number(tail), d));
+  } else if (d === 5 || d === 10) {
+    steps.push(`The last digit must be ${d === 5 ? '0 or 5' : '0'}. Here it is ${last}.`);
+  } else if (d === 7) {
+    steps.push('Double the last digit and subtract it from the remaining number. Repeat until only one or two digits remain.');
+    let value = n;
+    while (value >= 100) {
+      const rest = Math.floor(value / 10);
+      const units = value % 10;
+      value = rest - 2 * units;
+      steps.push(`${rest} − 2 × ${units} = ${rest} − ${2 * units} = ${value}`);
+    }
+    steps.push(check(value, 7));
+  } else if (d === 11) {
+    const total = digits.reduce((a, b, i) => a + (i % 2 ? -b : b), 0);
+    const expression = digits.map((digit, i) => (i === 0 ? '' : i % 2 ? ' − ' : ' + ') + digit).join('');
+    steps.push('Alternate + and − from the left. Zero and negative multiples of 11 count.',
+      `${expression} = ${total}`, check(total, 11));
+  }
+  steps.push(n % d === 0 ? `Yes, ${n} is divisible by ${d}.` : `No, ${n} is not divisible by ${d}.`);
+  return steps.join('\n');
+}
+
+function divisibility() {
+  const divisors = session.divisors;
+  const d = divisors[randomInt(0, divisors.length - 1)];
+  const remainder = randomInt(0, 1) ? 0 : randomInt(1, d - 1);
+  const digits = randomInt(3, d === 7 ? 5 : 10);
+  const quotient = randomInt(Math.ceil((10 ** (digits - 1) - remainder) / d),
+    Math.floor((10 ** digits - 1 - remainder) / d));
+  const n = quotient * d + remainder;
+  return {
+    text: `Is ${n} divisible by ${d}?`,
+    answer: remainder === 0,
+    correction: explainDivisibility(n, d),
+  };
+}
+
 function basicDivision() {
   const quotient = randomInt(1, 10);
   const divisor = randomInt(1, 10);
@@ -93,6 +156,7 @@ const exercises = {
   beginnerSubtraction: { label: 'Beginner Subtraction', generate: () => subtraction(10, 99), signed: true },
   timesTables: { label: 'Times Tables', generate: timesTables },
   basicDivision: { label: 'Basic Division', generate: basicDivision },
+  divisibility: { label: 'Divisibility', generate: divisibility },
   squareWithFive: { label: 'Squares Ending in 5', generate: squareEndingInFive },
   multiplyByEleven: { label: 'Multiplication by 11', generate: multiplyByEleven },
   complementMultiplication: { label: 'Complement Multiplication', generate: complementMultiplication },
@@ -148,6 +212,28 @@ for (const [id, exercise] of Object.entries(exercises)) {
   exerciseList.append(label);
   checks.set(id, check);
 }
+
+const divisorChecks = [];
+for (let n = 2; n <= 11; n++) {
+  const label = document.createElement('label');
+  label.className = 'choice';
+  const check = document.createElement('input');
+  check.type = 'checkbox';
+  check.value = n;
+  check.checked = true;
+  const caption = document.createElement('span');
+  caption.textContent = n;
+  label.append(check, caption);
+  byId('divisor-list').append(label);
+  divisorChecks.push(check);
+}
+for (const id of ['all-divisors', 'no-divisors']) {
+  byId(id).addEventListener('click', () => {
+    for (const check of divisorChecks) check.checked = id === 'all-divisors';
+    clearSetupError();
+  });
+}
+byId('divisor-list').addEventListener('change', clearSetupError);
 
 function initFactorPicker() {
   const dialog = byId('picker');
@@ -241,6 +327,8 @@ function clearSetupError() {
 function updateSetup() {
   const selected = mode.querySelector('input:checked').value;
   filters.hidden = selected !== randomMode;
+  byId('divisor-options').hidden = selected !== 'divisibility'
+    && !(selected === randomMode && checks.get('divisibility').checked);
   tableOptions.hidden = selected !== 'timesTables'
     && !(selected === randomMode && checks.get('timesTables').checked);
   clearSetupError();
@@ -269,6 +357,11 @@ function startSession() {
     return;
   }
 
+  const divisors = divisorChecks.filter(check => check.checked).map(check => Number(check.value));
+  if (pool.includes('divisibility') && !divisors.length) {
+    setupProblem('Select at least one divisor.', divisorChecks[0]);
+    return;
+  }
   const factors = [];
   if (pool.includes('timesTables')) {
     for (const field of factorFields) {
@@ -296,6 +389,7 @@ function startSession() {
   cancelTimer();
   session = {
     pool,
+    divisors,
     factors,
     question: null,
     correct: 0,
@@ -317,6 +411,9 @@ function startSession() {
 }
 
 function nextQuestion() {
+  byId('continue').hidden = true;
+  byId('skip').hidden = false;
+  feedback.classList.remove('worked');
   const exercise = exercises[session.pool[randomInt(0, session.pool.length - 1)]];
   let question = exercise.generate(recentQuestions);
   for (let attempt = 0; attempt < 30 && recentQuestions.includes(question.text); attempt++) {
@@ -333,7 +430,13 @@ function nextQuestion() {
   byId('question').textContent = question.text;
   toggleSign.hidden = !exercise.signed;
   answerInput.value = '';
-  answerInput.focus();
+  const binary = typeof question.answer === 'boolean';
+  byId('question').classList.toggle('divisibility', binary);
+  byId('answer-form').hidden = binary;
+  byId('answer-hint').hidden = binary;
+  byId('yes-no').hidden = !binary;
+  if (binary) byId('yes').focus();
+  else answerInput.focus();
 }
 
 function formatTime(seconds) {
@@ -342,7 +445,7 @@ function formatTime(seconds) {
 }
 
 function updateTimer(now = performance.now()) {
-  if (!session || session.expired) return;
+  if (!session || session.expired || session.reviewStarted != null) return;
 
   const elapsed = now - session.started;
   if (session.durationMs === 0) {
@@ -373,6 +476,7 @@ function parseAnswer(text) {
 }
 
 function recordAnswer(correct) {
+  if (session.reviewStarted != null) return;
   if (correct) {
     session.correct += 1;
     byId('score').textContent = String(session.correct);
@@ -380,9 +484,21 @@ function recordAnswer(correct) {
     session.incorrect += 1;
   }
 
-  const correction = correct ? '' : `${session.question.text} = ${session.question.answer}`;
+  const correction = correct ? '' : session.question.correction
+    ?? `${session.question.text} = ${session.question.answer}`;
   if (session.expired) {
     finishSession(correction);
+    return;
+  }
+
+  if (!correct && session.question.correction) {
+    session.reviewStarted = performance.now();
+    byId('yes-no').hidden = true;
+    byId('skip').hidden = true;
+    feedback.classList.add('worked');
+    setFeedback(correction);
+    byId('continue').hidden = false;
+    byId('continue').focus();
     return;
   }
 
@@ -390,8 +506,25 @@ function recordAnswer(correct) {
   nextQuestion();
 }
 
+byId('continue').addEventListener('click', () => {
+  if (session?.reviewStarted == null) return;
+  session.started += performance.now() - session.reviewStarted;
+  session.reviewStarted = null;
+  setFeedback('');
+  nextQuestion();
+});
+
+function submitChoice(choice) {
+  if (typeof session?.question.answer !== 'boolean') return;
+  updateTimer();
+  recordAnswer(choice === session.question.answer);
+}
+
+byId('yes').addEventListener('click', () => submitChoice(true));
+byId('no').addEventListener('click', () => submitChoice(false));
+
 function submitAnswer(automatic = false) {
-  if (!session) return;
+  if (!session || typeof session.question.answer === 'boolean') return;
   updateTimer();
 
   const text = answerInput.value.trim();
@@ -410,7 +543,7 @@ function submitAnswer(automatic = false) {
 
 function finishSession(correction = '') {
   if (!session) return;
-  const now = performance.now();
+  const now = session.reviewStarted ?? performance.now();
   updateTimer(now);
   cancelTimer();
 
@@ -497,6 +630,11 @@ document.addEventListener('keydown', (event) => {
     ? { escape: showSetup, m: showSetup, e: finishSession }
     : { m: showSetup, p: startSession };
   const key = event.key.toLowerCase();
+  if (typeof session?.question.answer === 'boolean' && (key === 'y' || key === 'n')) {
+    event.preventDefault();
+    submitChoice(key === 'y');
+    return;
+  }
   if ((!session && byId('results').hidden) || !Object.hasOwn(shortcuts, key)) return;
 
   event.preventDefault();

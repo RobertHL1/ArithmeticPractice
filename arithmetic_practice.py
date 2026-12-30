@@ -34,12 +34,14 @@ class ArithmeticExercise(Enum):
     TWO_BY_ONE_MULTIPLICATION = 15
     THREE_BY_ONE_MULTIPLICATION = 16
     TWO_BY_TWO_MULTIPLICATION = 17
+    DIVISIBILITY = 18
 
 
 ONE_DIGIT_NUMBERS = list(range(2, 10))
 TWO_DIGIT_NUMBERS = list(range(10, 100))
 THREE_DIGIT_NUMBERS = list(range(100, 1000))
 TIMES_TABLES = tuple(range(1, 11))
+DIVISORS = tuple(range(2, 12))
 DIVIDEND_DIGIT_OPTIONS = (2, 3, 4)
 DEFAULT_DIVIDEND_DIGITS = 2
 
@@ -47,7 +49,8 @@ DEFAULT_DIVIDEND_DIGITS = 2
 @dataclass(frozen=True)
 class Question:
     text: str
-    answer: int
+    answer: int | bool
+    correction: str = ""
 
 
 class ExerciseStrategy(ABC):
@@ -195,6 +198,89 @@ class CenteredAroundFactorofFiveStrategy(ExerciseStrategy):
         return Question(f"{n1} x {n2}", n1 * n2)
 
 
+def explain_divisibility(n: int, d: int) -> str:
+    digits = [int(c) for c in str(n)]
+    last = digits[-1]
+    steps = []
+
+    def check(value, divisor):
+        if value < 0:
+            steps.append(f"The sign does not change divisibility. Check {-value}.")
+            value = -value
+        q, r = divmod(value, divisor)
+        if not r:
+            return f"{value} = {divisor} × {q}, an exact multiple."
+        return f"{value} = {divisor} × {q} + {r}, so the remainder is {r}."
+
+    if d in (2, 6):
+        if d == 6:
+            steps.append("Both tests must pass for 6.")
+        parity = "odd. Fails" if last % 2 else "even. Passes"
+        steps.append(f"The last digit is {last}, which is {parity} the test for 2.")
+    if d in (3, 6, 9):
+        total = sum(digits)
+        divisor = 3 if d == 6 else d
+        steps.append(
+            f"Add the digits and check whether the sum is a multiple of {divisor}."
+        )
+        steps.append(f"{' + '.join(str(n))} = {total}")
+        steps.append(check(total, divisor))
+    elif d in (4, 8):
+        tail = str(n)[-2:] if d == 4 else str(n)[-3:]
+        steps.append(
+            f"The last {len(tail)} digits are {tail}. Check whether {int(tail)} is a multiple of {d}."
+        )
+        steps.append(check(int(tail), d))
+    elif d in (5, 10):
+        required = "0 or 5" if d == 5 else "0"
+        steps.append(f"The last digit must be {required}. Here it is {last}.")
+    elif d == 7:
+        steps.append(
+            "Double the last digit and subtract it from the remaining number. "
+            "Repeat until only one or two digits remain."
+        )
+        value = n
+        while value >= 100:
+            rest, units = divmod(value, 10)
+            value = rest - 2 * units
+            steps.append(f"{rest} − 2 × {units} = {rest} − {2 * units} = {value}")
+        steps.append(check(value, 7))
+    elif d == 11:
+        total = sum(digits[::2]) - sum(digits[1::2])
+        expression = str(digits[0])
+        for i, digit in enumerate(digits[1:], 1):
+            expression += (" − " if i % 2 else " + ") + str(digit)
+        steps.append(
+            "Alternate + and − from the left. Zero and negative multiples of 11 count."
+        )
+        steps.append(f"{expression} = {total}")
+        steps.append(check(total, 11))
+    steps.append(
+        f"Yes, {n} is divisible by {d}."
+        if n % d == 0
+        else f"No, {n} is not divisible by {d}."
+    )
+    return "\n".join(steps)
+
+
+class DivisibilityStrategy(ExerciseStrategy):
+    def __init__(self, divisors=DIVISORS):
+        self.divisors = divisors
+
+    def generate_exercise(self, *args, **kwargs) -> Question:
+        d = random.choice(self.divisors)
+        remainder = 0 if random.choice((True, False)) else random.randrange(1, d)
+        digits = random.randint(3, 5 if d == 7 else 10)
+        low = 10 ** (digits - 1)
+        quotient = random.randint(
+            (low - remainder + d - 1) // d, (10 * low - 1 - remainder) // d
+        )
+        n = quotient * d + remainder
+        return Question(
+            f"Is {n} divisible by {d}?", remainder == 0, explain_divisibility(n, d)
+        )
+
+
 class OneDigitDivisionStrategy(ExerciseStrategy):
     def generate_exercise(
         self, dividend_digits: int = DEFAULT_DIVIDEND_DIGITS, *args
@@ -221,6 +307,7 @@ STRATEGY_MAP = {
     ArithmeticExercise.BASIC_SUBTRACTION_WITH_BORROWING: BasicSubtractionWithBorrowingStrategy,
     ArithmeticExercise.BASIC_ADDITION_WITH_CARRYING: BasicAdditionWithCarryingStrategy,
     ArithmeticExercise.ONE_DIGIT_DIVISION: OneDigitDivisionStrategy,
+    ArithmeticExercise.DIVISIBILITY: DivisibilityStrategy,
     ArithmeticExercise.SQUARE_WITH_FIVE: SquareWithFiveStrategy,
     ArithmeticExercise.MULT_BY_ELEVEN: ElevenMultStrategy,
     ArithmeticExercise.SPECIAL_COMPLEMENT_MULT: SpecialComplementMultStrategy,
@@ -432,7 +519,7 @@ class ArithmeticApp(tk.Tk):
             self.setup_frame,
             text="Exercise",
         )
-        ex_box.pack(fill="x", pady=(14, 0))
+        ex_box.pack(fill="x")
 
         for i, e in enumerate(ArithmeticExercise):
             ttk.Radiobutton(
@@ -498,11 +585,33 @@ class ArithmeticApp(tk.Tk):
             button.pack(side="left", padx=(0, 8))
             self.factor_buttons.append(button)
 
+        divisor_row = ttk.Frame(ex_box)
+        divisor_row.grid(
+            row=(len(ArithmeticExercise) + 1) // 2 + 2,
+            column=0,
+            columnspan=2,
+            sticky="w",
+            pady=(4, 0),
+        )
+        ttk.Label(divisor_row, text="Divisibility by").pack(side="left")
+        self.divisor_vars = {d: tk.BooleanVar(value=True) for d in DIVISORS}
+        for d, var in self.divisor_vars.items():
+            ttk.Checkbutton(divisor_row, text=str(d), variable=var).pack(side="left")
+        for label, value in (("All", True), ("Clear", False)):
+            ttk.Button(
+                divisor_row,
+                text=label,
+                width=5,
+                style="Picker.TButton",
+                command=lambda selected=value: self._set_divisors(selected),
+            ).pack(side="left")
+        self.divisor_controls = divisor_row.winfo_children()[1:]
+
         self.filter_box = ttk.LabelFrame(
             self.setup_frame,
             text="Random mode: include these exercises",
         )
-        self.filter_box.pack(fill="x", pady=(14, 0))
+        self.filter_box.pack(fill="x", pady=(4, 0))
 
         self.filter_checks = []
         grid = ttk.Frame(self.filter_box)
@@ -525,12 +634,17 @@ class ArithmeticApp(tk.Tk):
             )
             self.filter_checks.append(cb)
 
-        btn_row = ttk.Frame(self.filter_box)
-        btn_row.pack(anchor="w", pady=(8, 0))
+        btn_row = ttk.Frame(grid)
+        btn_row.grid(
+            row=len(CONCRETE_EXERCISES) // 2,
+            column=len(CONCRETE_EXERCISES) % 2,
+            sticky="w",
+        )
 
         self.select_all_btn = ttk.Button(
             btn_row,
             text="Select all",
+            style="Picker.TButton",
             command=lambda: self._set_all_filters(True),
         )
         self.select_all_btn.pack(side="left")
@@ -538,6 +652,7 @@ class ArithmeticApp(tk.Tk):
         self.select_none_btn = ttk.Button(
             btn_row,
             text="Select none",
+            style="Picker.TButton",
             command=lambda: self._set_all_filters(False),
         )
         self.select_none_btn.pack(side="left", padx=(8, 0))
@@ -546,7 +661,7 @@ class ArithmeticApp(tk.Tk):
             self.setup_frame,
             text="Duration",
         )
-        dur_box.pack(fill="x", pady=(14, 0))
+        dur_box.pack(fill="x", pady=(4, 0))
 
         grid = ttk.Frame(dur_box)
         grid.pack(fill="x")
@@ -698,6 +813,10 @@ class ArithmeticApp(tk.Tk):
         dialog.grab_set()
         dialog.focus_set()
 
+    def _set_divisors(self, value):
+        for var in self.divisor_vars.values():
+            var.set(value)
+
     def _set_all_filters(self, value: bool):
         for var in self.filter_vars.values():
             var.set(value)
@@ -720,6 +839,12 @@ class ArithmeticApp(tk.Tk):
         )
         for field in (*self.factor_fields, *self.factor_buttons):
             field.configure(state="normal" if has_tables else "disabled")
+
+        has_divisibility = mode == ArithmeticExercise.DIVISIBILITY or (
+            is_random and self.filter_vars[ArithmeticExercise.DIVISIBILITY].get()
+        )
+        for control in self.divisor_controls:
+            control.configure(state="normal" if has_divisibility else "disabled")
 
         has_division = mode == ArithmeticExercise.ONE_DIGIT_DIVISION or (
             is_random and self.filter_vars[ArithmeticExercise.ONE_DIGIT_DIVISION].get()
@@ -783,8 +908,24 @@ class ArithmeticApp(tk.Tk):
         )
         self.question_label.pack(pady=(10, 24))
 
+        answers = ttk.Frame(center)
+        answers.pack()
+        self.choice_frame = ttk.Frame(answers)
+        for choice, label in ((True, "Yes (Y)"), (False, "No (N)")):
+            button = ttk.Button(
+                self.choice_frame,
+                text=label,
+                command=lambda answer=choice: self._submit_choice(answer),
+            )
+            button.pack(side="left", padx=6)
+            for key in "yYnN":
+                button.bind(
+                    f"<KeyPress-{key}>",
+                    lambda event: self._submit_choice(event.keysym.lower() == "y"),
+                )
+
         self.answer_entry = ttk.Entry(
-            center,
+            answers,
             font=self.f_entry,
             justify="center",
             width=8,
@@ -808,8 +949,12 @@ class ArithmeticApp(tk.Tk):
             font=self.f_feedback,
         )
         self.feedback_label.pack(pady=(18, 0))
+        self.continue_button = ttk.Button(
+            center, text="Next question", command=self._continue_practice
+        )
+        self.continue_button.bind("<Return>", lambda event: self._continue_practice())
 
-        ttk.Label(
+        self.answer_hint = ttk.Label(
             center,
             text=(
                 "Correct answers advance automatically.\n"
@@ -818,7 +963,8 @@ class ArithmeticApp(tk.Tk):
             font=self.f_hint,
             foreground=MUTED_COLOR,
             justify="center",
-        ).pack(pady=(30, 0))
+        )
+        self.answer_hint.pack(pady=(30, 0))
 
         bottom = ttk.Frame(self.game_content)
         bottom.pack(side="bottom", fill="x")
@@ -866,6 +1012,7 @@ class ArithmeticApp(tk.Tk):
             center,
             text="",
             font=self.f_results_detail,
+            wraplength=680,
             justify="center",
         )
         self.result_detail.pack(pady=(20, 36))
@@ -966,6 +1113,15 @@ class ArithmeticApp(tk.Tk):
         self.duration = duration
 
         self.strategies = {e: get_strategy(e) for e in self.pool}
+        if ArithmeticExercise.DIVISIBILITY in self.pool:
+            divisors = [d for d, var in self.divisor_vars.items() if var.get()]
+            if not divisors:
+                self.setup_error.config(text="Select at least one divisor.")
+                self._show(self.setup_frame)
+                return
+            self.strategies[ArithmeticExercise.DIVISIBILITY] = DivisibilityStrategy(
+                divisors
+            )
         if ArithmeticExercise.TIMES_TABLES in self.pool:
             factors = []
             for field in self.factor_fields:
@@ -985,6 +1141,7 @@ class ArithmeticApp(tk.Tk):
         self.correct = 0
         self.incorrect = 0
         self.session_active = True
+        self.review_started = None
         self.time_expired = False
 
         self.start_time = time.monotonic()
@@ -1010,11 +1167,11 @@ class ArithmeticApp(tk.Tk):
     def abort_to_menu(self):
         self.show_setup()
 
-    def finish_session(self):
+    def finish_session(self, correction=""):
         if not self.session_active:
             return
 
-        elapsed = time.monotonic() - self.start_time
+        elapsed = (self.review_started or time.monotonic()) - self.start_time
         timed_out = self.duration > 0 and elapsed >= self.duration
 
         self.session_active = False
@@ -1029,11 +1186,13 @@ class ArithmeticApp(tk.Tk):
         self.results_title.config(text="Time's up!" if timed_out else "Session ended")
         self.result_big.config(text=f"{self.correct} correct")
         self.result_detail.config(
+            font=self.f_hint if correction else self.f_results_detail,
             text=(
                 f"Incorrect / skipped: {self.incorrect}\n"
                 f"Accuracy: {accuracy:.0f}%\n"
                 f"Pace: {self.correct / minutes:.1f} correct per minute"
-            )
+                + (f"\n{correction}" if correction else "")
+            ),
         )
 
         self._show(self.results_frame)
@@ -1044,6 +1203,8 @@ class ArithmeticApp(tk.Tk):
     # ----------------------------------------------------------------------
 
     def _next_question(self):
+        self.continue_button.pack_forget()
+        self.feedback_label.configure(font=self.f_feedback, wraplength=680)
         exercise = random.choice(self.pool)
         strategy = self.strategies[exercise]
 
@@ -1053,7 +1214,13 @@ class ArithmeticApp(tk.Tk):
                 break
 
         self.current = question
-        self.question_label.config(text=self.current.text)
+        binary = isinstance(question.answer, bool)
+        self.question_label.config(
+            text=question.text,
+            font=self.f_entry if binary else self.f_question,
+            wraplength=680 if binary else 0,
+            justify="center",
+        )
         self.recent_questions.append(question.text)
 
         self.category_label.config(
@@ -1061,7 +1228,55 @@ class ArithmeticApp(tk.Tk):
         )
 
         self.answer_entry.delete(0, tk.END)
-        self.answer_entry.focus_set()
+        if binary:
+            self.answer_entry.pack_forget()
+            self.answer_hint.pack_forget()
+            self.choice_frame.pack()
+            self.choice_frame.winfo_children()[0].focus_set()
+        else:
+            self.choice_frame.pack_forget()
+            self.answer_entry.pack()
+            self.answer_hint.pack(pady=(30, 0))
+            self.answer_entry.focus_set()
+
+    def _submit_choice(self, choice):
+        if (
+            not self.session_active
+            or self.review_started is not None
+            or not isinstance(self.current.answer, bool)
+        ):
+            return
+        self._check_time_expired()
+        correct = choice == self.current.answer
+        if correct:
+            self.correct += 1
+            self._update_score()
+        else:
+            self.incorrect += 1
+        self.feedback_label.config(
+            text="Correct!" if correct else self.current.correction,
+            foreground=OK_COLOR if correct else ERROR_COLOR,
+        )
+        if self.time_expired:
+            self.finish_session("" if correct else self.current.correction)
+        elif correct:
+            self._next_question()
+        else:
+            self.review_started = time.monotonic()
+            self._cancel_timer()
+            self.choice_frame.pack_forget()
+            self.feedback_label.configure(font=self.f_hint, foreground="#192b29")
+            self.continue_button.pack(pady=(18, 0))
+            self.continue_button.focus_set()
+
+    def _continue_practice(self):
+        if not self.session_active or self.review_started is None:
+            return
+        self.start_time += time.monotonic() - self.review_started
+        self.review_started = None
+        self.feedback_label.configure(text="")
+        self._next_question()
+        self._tick()
 
     def _parse_answer(self):
         text = self.answer_entry.get().strip()
