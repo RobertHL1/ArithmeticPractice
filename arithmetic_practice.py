@@ -24,14 +24,14 @@ class ArithmeticExercise(Enum):
     SQUARE_WITH_FIVE = 6
     MULT_BY_ELEVEN = 7
     SPECIAL_COMPLEMENT_MULT = 8
-    RANDOM = 9
-    # INTERMEDIATE_ADDITION = 0
-    # INTERMEDIATE_SUBTRACTION = 0
-    # SQUARES = 0
-    # TWO_BY_ONE_MULTIPLICATION = 0
-    # THREE_BY_ONE_MULTIPLICATION = 0
-    # TWO_DIGIT_DIVISION = 0
-    # TWO_BY_TWO_MULTIPLICATION = 0
+    CENTERED_AROUND_FACTOR_OF_FIVE = 9
+    RANDOM = 10
+    INTERMEDIATE_ADDITION = 11
+    INTERMEDIATE_SUBTRACTION = 12
+    SQUARES = 13
+    TWO_BY_ONE_MULTIPLICATION = 14
+    THREE_BY_ONE_MULTIPLICATION = 15
+    TWO_BY_TWO_MULTIPLICATION = 16
 
 
 ONE_DIGIT_NUMBERS = list(range(2, 10))
@@ -60,10 +60,10 @@ class BeginnerAdditionStrategy(ExerciseStrategy):
         return Question(f"{a} + {b}", a + b)
 
 
-# class IntermediateAdditionStrategy(ExerciseStrategy):
-#     def generate_exercise(self, *args, **kwargs) -> Question:
-#         a, b = random.choices(THREE_DIGIT_NUMBERS, k=2)
-#         return Question(f"{a} + {b}", a + b)
+class IntermediateAdditionStrategy(ExerciseStrategy):
+    def generate_exercise(self, *args, **kwargs) -> Question:
+        a, b = random.choices(THREE_DIGIT_NUMBERS, k=2)
+        return Question(f"{a} + {b}", a + b)
 
 
 class BeginnerSubtractionStrategy(ExerciseStrategy):
@@ -83,10 +83,10 @@ class BasicSubtractionWithBorrowingStrategy(ExerciseStrategy):
         )
 
 
-# class IntermediateSubtractionStrategy(ExerciseStrategy):
-#     def generate_exercise(self, *args, **kwargs) -> Question:
-#         a, b = random.choices(THREE_DIGIT_NUMBERS, k=2)
-#         return Question(f"{a} − {b}", a - b)
+class IntermediateSubtractionStrategy(ExerciseStrategy):
+    def generate_exercise(self, *args, **kwargs) -> Question:
+        a, b = random.choices(THREE_DIGIT_NUMBERS, k=2)
+        return Question(f"{a} − {b}", a - b)
 
 
 class TimesTablesStrategy(ExerciseStrategy):
@@ -95,32 +95,31 @@ class TimesTablesStrategy(ExerciseStrategy):
         return Question(f"{a} × {b}", a * b)
 
 
-# class TwoByOneMultiplicationStrategy(ExerciseStrategy):
-#     def generate_exercise(self, *args, **kwargs) -> Question:
-#         a = random.choice(TWO_DIGIT_NUMBERS)
-#         b = random.choice(ONE_DIGIT_NUMBERS)
-#         return Question(f"{a} × {b}", a * b)
+class TwoByOneMultiplicationStrategy(ExerciseStrategy):
+    def generate_exercise(self, *args, **kwargs) -> Question:
+        a = random.choice(TWO_DIGIT_NUMBERS)
+        b = random.choice(ONE_DIGIT_NUMBERS)
+        return Question(f"{a} × {b}", a * b)
 
 
-# class ThreeByOneMultiplicationStrategy(ExerciseStrategy):
-#     def generate_exercise(self, *args, **kwargs) -> Question:
-#         a = random.choice(THREE_DIGIT_NUMBERS)
-#         b = random.choice(ONE_DIGIT_NUMBERS)
-#         return Question(f"{a} × {b}", a * b)
+class ThreeByOneMultiplicationStrategy(ExerciseStrategy):
+    def generate_exercise(self, *args, **kwargs) -> Question:
+        a = random.choice(THREE_DIGIT_NUMBERS)
+        b = random.choice(ONE_DIGIT_NUMBERS)
+        return Question(f"{a} × {b}", a * b)
 
 
-# class TwoByTwoMultiplicationStrategy(ExerciseStrategy):
-#     def generate_exercise(self, *args, **kwargs) -> Question:
-#         a = random.choice(TWO_DIGIT_NUMBERS)
-#         b = random.choice(TWO_DIGIT_NUMBERS)
-#         return Question(f"{a} × {b}", a * b)
+class TwoByTwoMultiplicationStrategy(ExerciseStrategy):
+    def generate_exercise(self, *args, **kwargs) -> Question:
+        a = random.choice(TWO_DIGIT_NUMBERS)
+        b = random.choice(TWO_DIGIT_NUMBERS)
+        return Question(f"{a} × {b}", a * b)
 
 
-# class SquaresStrategy(ExerciseStrategy):
-#     def generate_exercise(self, *args, **kwargs) -> Question:
-#         n = random.choice(list(range(1, 10)) + TWO_DIGIT_NUMBERS)
-#         return Question(f"{n}²", n**2)
-#
+class SquaresStrategy(ExerciseStrategy):
+    def generate_exercise(self, *args, **kwargs) -> Question:
+        n = random.choice(list(range(1, 10)) + TWO_DIGIT_NUMBERS)
+        return Question(f"{n}²", n**2)
 
 
 class ElevenMultStrategy(ExerciseStrategy):
@@ -144,6 +143,16 @@ class SpecialComplementMultStrategy(ExerciseStrategy):
         return Question(f"{n1} x {n2}", n1 * n2)
 
 
+class CenteredAroundFactorofFiveStrategy(ExerciseStrategy):
+    def generate_exercise(self, *args, **kwargs) -> Question:
+        factors_of_five = list(range(5, 95, 5))
+        center = random.choice(factors_of_five)
+        distance_from_center = random.choice(range(1, min(center, 11)))
+        n1 = center - distance_from_center
+        n2 = center + distance_from_center
+        return Question(f"{n1} x {n2}", n1 * n2)
+
+
 def division_question(divisor: int, dividend_digits: int) -> Question:
     quotient = random.randint(1, 10)
     divisor = random.randint(1, 10)
@@ -157,35 +166,25 @@ class OneDigitDivisionStrategy(ExerciseStrategy):
         return division_question(random.randint(2, 9), dividend_digits)
 
 
-class TwoDigitDivisionStrategy(ExerciseStrategy):
-    def generate_exercise(
-        self, dividend_digits: int = DEFAULT_DIVIDEND_DIGITS, *args
-    ) -> Question:
-        return division_question(random.randint(11, 99), dividend_digits)
-
-
 STRATEGY_MAP = {
     ArithmeticExercise.BEGINNER_ADDITION: BeginnerAdditionStrategy,
-    # ArithmeticExercise.INTERMEDIATE_ADDITION: IntermediateAdditionStrategy,
+    ArithmeticExercise.INTERMEDIATE_ADDITION: IntermediateAdditionStrategy,
     ArithmeticExercise.BEGINNER_SUBTRACTION: BeginnerSubtractionStrategy,
-    # ArithmeticExercise.INTERMEDIATE_SUBTRACTION: IntermediateSubtractionStrategy,
+    ArithmeticExercise.INTERMEDIATE_SUBTRACTION: IntermediateSubtractionStrategy,
     ArithmeticExercise.TIMES_TABLES: TimesTablesStrategy,
-    # ArithmeticExercise.TWO_BY_ONE_MULTIPLICATION: TwoByOneMultiplicationStrategy,
-    # ArithmeticExercise.THREE_BY_ONE_MULTIPLICATION: ThreeByOneMultiplicationStrategy,
-    # ArithmeticExercise.TWO_BY_TWO_MULTIPLICATION: TwoByTwoMultiplicationStrategy,
-    # ArithmeticExercise.SQUARES: SquaresStrategy,
+    ArithmeticExercise.TWO_BY_ONE_MULTIPLICATION: TwoByOneMultiplicationStrategy,
+    ArithmeticExercise.THREE_BY_ONE_MULTIPLICATION: ThreeByOneMultiplicationStrategy,
+    ArithmeticExercise.TWO_BY_TWO_MULTIPLICATION: TwoByTwoMultiplicationStrategy,
+    ArithmeticExercise.SQUARES: SquaresStrategy,
     ArithmeticExercise.BASIC_SUBTRACTION_WITH_BORROWING: BasicSubtractionWithBorrowingStrategy,
     ArithmeticExercise.ONE_DIGIT_DIVISION: OneDigitDivisionStrategy,
-    # ArithmeticExercise.TWO_DIGIT_DIVISION: TwoDigitDivisionStrategy,
     ArithmeticExercise.SQUARE_WITH_FIVE: SquareWithFiveStrategy,
     ArithmeticExercise.MULT_BY_ELEVEN: ElevenMultStrategy,
     ArithmeticExercise.SPECIAL_COMPLEMENT_MULT: SpecialComplementMultStrategy,
+    ArithmeticExercise.CENTERED_AROUND_FACTOR_OF_FIVE: CenteredAroundFactorofFiveStrategy,
 }
 
-DIVISION_EXERCISES = (
-    ArithmeticExercise.ONE_DIGIT_DIVISION,
-    # ArithmeticExercise.TWO_DIGIT_DIVISION,
-)
+DIVISION_EXERCISES = (ArithmeticExercise.ONE_DIGIT_DIVISION,)
 
 CONCRETE_EXERCISES = [e for e in ArithmeticExercise if e != ArithmeticExercise.RANDOM]
 
